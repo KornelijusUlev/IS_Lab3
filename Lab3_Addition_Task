@@ -1,0 +1,82 @@
+clear; clc; close all;
+
+%% Training data
+x = 0.1:1/22:1;
+d = (1 + 0.6*sin(2*pi*x/0.7) + 0.3*sin(2*pi*x))/2;
+P = numel(x);
+
+%% Initial parameters (deliberately poor centers and radii)
+c1 = 0.3;  r1 = 0.2;
+c2 = 0.7;  r2 = 0.2;
+w1 = 0.1*randn(1);
+w2 = 0.1*randn(1);
+w0 = 0.1*randn(1);
+
+%% Training parameters
+eta   = 0.05;
+Nep   = 20000;
+r_min = 0.01;
+hist  = zeros(Nep, 4);
+
+%% Training (gradient descent on all parameters)
+for ep = 1:Nep
+    for n = randperm(P)
+        xn = x(n);
+        % Hidden layer: Gaussian RBFs
+        F1 = exp(-(xn-c1)^2/(2*r1^2));
+        F2 = exp(-(xn-c2)^2/(2*r2^2));
+        % Output neuron: linear activation
+        y  = w1*F1 + w2*F2 + w0;
+        % Error
+        e  = d(n) - y;
+
+        % Gradients for centers and radii (using old values)
+        dc1 = e*w1*F1*(xn-c1)/r1^2;
+        dr1 = e*w1*F1*(xn-c1)^2/r1^3;
+        dc2 = e*w2*F2*(xn-c2)/r2^2;
+        dr2 = e*w2*F2*(xn-c2)^2/r2^3;
+
+        % Output weight update
+        w1 = w1 + eta*e*F1;
+        w2 = w2 + eta*e*F2;
+        w0 = w0 + eta*e;
+        % Center and radius update (radius kept positive)
+        c1 = c1 + eta*dc1;
+        c2 = c2 + eta*dc2;
+        r1 = max(r1 + eta*dr1, r_min);
+        r2 = max(r2 + eta*dr2, r_min);
+    end
+    % Store centers and radii after each epoch
+    hist(ep,:) = [c1 r1 c2 r2];
+end
+
+fprintf('c1 = %.3f, r1 = %.3f, c2 = %.3f, r2 = %.3f\n', c1, r1, c2, r2);
+fprintf('w1 = %.4f, w2 = %.4f, w0 = %.4f\n', w1, w2, w0);
+
+%% Testing on a denser input vector
+xt = 0.1:1/220:1;
+dt = (1 + 0.6*sin(2*pi*xt/0.7) + 0.3*sin(2*pi*xt))/2;
+F1t = exp(-(xt-c1).^2/(2*r1^2));
+F2t = exp(-(xt-c2).^2/(2*r2^2));
+yt  = w1*F1t + w2*F2t + w0;
+
+%% Plot results
+figure;
+subplot(2,1,1);
+plot(xt, dt, 'b-', 'LineWidth', 1.5); hold on;
+plot(xt, yt, 'r--', 'LineWidth', 1.5);
+plot(x, d, 'o', 'Color', [0.5 0.5 0.5], 'MarkerFaceColor', [0.5 0.5 0.5]);
+plot(xt, w1*F1t, 'g:', xt, w2*F2t, 'm:');
+legend('Desired', 'RBF output', 'Training points', ...
+    'w_1\Phi_1', 'w_2\Phi_2', 'Location', 'eastoutside');
+xlabel('x'); ylabel('y'); grid on;
+title('RBF network (trained c, r, w)');
+
+subplot(2,1,2);
+semilogx(hist(:,1), '-',  'LineWidth', 1.5); hold on;
+semilogx(hist(:,2), '--', 'LineWidth', 1.5);
+semilogx(hist(:,3), '-',  'LineWidth', 1.5);
+semilogx(hist(:,4), '--', 'LineWidth', 1.5);
+grid on;
+legend('c_1', 'r_1', 'c_2', 'r_2', 'Location', 'eastoutside');
+xlabel('Epoch'); title('Centers and radii');
