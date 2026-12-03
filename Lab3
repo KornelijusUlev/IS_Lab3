@@ -1,0 +1,56 @@
+clear; clc; close all;
+
+%% Training data
+x = 0.1:1/22:1;
+d = (1 + 0.6*sin(2*pi*x/0.7) + 0.3*sin(2*pi*x))/2;
+P = numel(x);
+
+%% Manually chosen RBF centers and radii
+c1 = 0.19;  r1 = 0.18;
+c2 = 0.91;  r2 = 0.18;
+
+%% Random initial output weights
+w1 = randn(1);
+w2 = randn(1);
+w0 = randn(1);
+
+%% Training parameters
+eta = 0.1;
+Nep = 10000;
+
+%% Training (perceptron rule)
+for ep = 1:Nep
+    for n = 1:P
+        % Hidden layer: Gaussian RBFs
+        F1 = exp(-(x(n)-c1)^2/(2*r1^2));
+        F2 = exp(-(x(n)-c2)^2/(2*r2^2));
+        % Output neuron: linear activation
+        y  = F1*w1 + F2*w2 + w0;
+        % Error
+        e  = d(n) - y;
+        % Weight update
+        w1 = w1 + eta*e*F1;
+        w2 = w2 + eta*e*F2;
+        w0 = w0 + eta*e;
+    end
+end
+
+fprintf('w1 = %.4f, w2 = %.4f, w0 = %.4f\n', w1, w2, w0);
+
+%% Testing on a denser input vector
+xt = 0.1:1/220:1;
+dt = (1 + 0.6*sin(2*pi*xt/0.7) + 0.3*sin(2*pi*xt))/2;
+F1t = exp(-(xt-c1).^2/(2*r1^2));
+F2t = exp(-(xt-c2).^2/(2*r2^2));
+yt  = F1t*w1 + F2t*w2 + w0;
+
+%% Plot results
+figure;
+plot(xt, dt, 'b-', 'LineWidth', 1.5); hold on;
+plot(xt, yt, 'r--', 'LineWidth', 1.5);
+plot(x, d, 'o', 'Color', [0.5 0.5 0.5], 'MarkerFaceColor', [0.5 0.5 0.5]);
+plot(xt, F1t*w1, 'g:', xt, F2t*w2, 'm:');
+legend('Desired', 'RBF output', 'Training points', ...
+    '\Phi_1 w_1', '\Phi_2 w_2', 'Location', 'eastoutside');
+xlabel('x'); ylabel('y'); grid on;
+title('RBF network (manual c, r)');
